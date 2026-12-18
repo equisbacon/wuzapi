@@ -12,6 +12,7 @@ import (
 	"go.mau.fi/whatsmeow/types/events"
 
 	"go.mau.fi/whatsmeow"
+	waBinary "go.mau.fi/whatsmeow/binary"
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -26,6 +27,8 @@ func (s *server) SendRawMessage() http.HandlerFunc {
 		Phone   string          `json:"Phone"`
 		Message json.RawMessage `json:"Message"`
 		Id      string          `json:"Id"`
+		// Optional extra stanza nodes; only biz and bot are accepted at the top level.
+		Nodes []rawNode `json:"Nodes"`
 	}
 	return func(w http.ResponseWriter, r *http.Request) {
 		txtid := r.Context().Value("userinfo").(Values).Get("Id")
@@ -57,7 +60,16 @@ func (s *server) SendRawMessage() http.HandlerFunc {
 		if msgid == "" {
 			msgid = cli.GenerateMessageID()
 		}
-		resp, err := sendMessageWithRecovery(txtid, cli, context.Background(), recipient, msg, whatsmeow.SendRequestExtra{ID: msgid})
+		extra := whatsmeow.SendRequestExtra{ID: msgid}
+		if len(req.Nodes) > 0 {
+			nodes, err := buildRawNodes(req.Nodes, true)
+			if err != nil {
+				s.Respond(w, r, http.StatusBadRequest, err)
+				return
+			}
+			extra.AdditionalNodes = &nodes
+		}
+		resp, err := sendMessageWithRecovery(txtid, cli, context.Background(), recipient, msg, extra)
 		if err != nil {
 			s.Respond(w, r, http.StatusInternalServerError, fmt.Errorf("failed to send raw message: %v", err))
 			return
@@ -166,4 +178,39 @@ func rawHasFields(m protoreflect.Message) bool {
 		return !found
 	})
 	return found
+}
+
+type rawNode struct {
+	Tag     string            `json:"Tag"`
+	Attrs   map[string]string `json:"Attrs"`
+	Content []rawNode         `json:"Content"`
+}
+
+// buildRawNodes converts the request nodes to binary nodes. Top-level nodes are limited to biz and bot.
+func buildRawNodes(in []rawNode, top bool) ([]waBinary.Node, error) {
+	out := make([]waBinary.Node, 0, len(in))
+	for _, n := range in {
+		if n.Tag == "" {
+			return nil, errors.New("node without Tag")
+		}
+		if top && n.Tag != "biz" && n.Tag != "bot" {
+			return nil, fmt.Errorf("top-level node %q is not allowed; use biz or bot", n.Tag)
+		}
+		node := waBinary.Node{Tag: n.Tag}
+		if len(n.Attrs) > 0 {
+			node.Attrs = waBinary.Attrs{}
+			for k, v := range n.Attrs {
+				node.Attrs[k] = v
+			}
+		}
+		if len(n.Content) > 0 {
+			children, err := buildRawNodes(n.Content, false)
+			if err != nil {
+				return nil, err
+			}
+			node.Content = children
+		}
+		out = append(out, node)
+	}
+	return out, nil
 }
