@@ -2505,6 +2505,7 @@ func (s *server) SendList() http.HandlerFunc {
 		Sections   []section  `json:"Sections"`   // Preferred: multi-section
 		List       []listItem `json:"List"`       // Legacy: flat list (wrapped in single section)
 		Id         string     `json:"Id"`         // Optional custom message ID
+		Envelope   string     `json:"Envelope"`   // Optional wrapper: document (default), viewonce or original
 
 		ContextInfo   waE2E.ContextInfo `json:"ContextInfo"`
 		QuotedMessage *waE2E.Message    `json:"QuotedMessage,omitempty"`
@@ -2706,10 +2707,20 @@ func (s *server) SendList() http.HandlerFunc {
 		// Without the correct wrapper the list message does not render on the
 		// recipient's device and arrives as plain text or is silently dropped.
 
-		finalMsg := &waE2E.Message{
-			DocumentWithCaptionMessage: &waE2E.FutureProofMessage{
-				Message: &waE2E.Message{ListMessage: listMsg},
-			},
+		// The wrapper can be chosen per request with Envelope (document by default):
+		// the WhatsApp server rejects the default one (error 479) for some accounts.
+		inner := &waE2E.Message{ListMessage: listMsg}
+		var finalMsg *waE2E.Message
+		switch strings.ToLower(strings.TrimSpace(req.Envelope)) {
+		case "", "document":
+			finalMsg = &waE2E.Message{DocumentWithCaptionMessage: &waE2E.FutureProofMessage{Message: inner}}
+		case "viewonce":
+			finalMsg = &waE2E.Message{ViewOnceMessage: &waE2E.FutureProofMessage{Message: inner}}
+		case "original":
+			finalMsg = inner
+		default:
+			s.Respond(w, r, http.StatusBadRequest, errors.New("Envelope must be document, viewonce or original"))
+			return
 		}
 
 		// ── 7. Extra binary nodes ────────────────────────────────────────────
