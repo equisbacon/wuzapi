@@ -1,0 +1,33 @@
+--- a/send.go
++++ b/send.go
+@@ -988,7 +988,21 @@
+ 		return "native_flow_response"
+ 	default:
+ 		return ""
++	}
++}
++
++// hasBizNode tells whether the caller already supplied a biz node, in which case
++// the automatic one must not be added (two biz nodes make the stanza invalid).
++func hasBizNode(nodes *[]waBinary.Node) bool {
++	if nodes == nil {
++		return false
++	}
++	for _, n := range *nodes {
++		if n.Tag == "biz" {
++			return true
++		}
+ 	}
++	return false
+ }
+ 
+ func getButtonTypeFromMessage(msg *waE2E.Message) string {
+@@ -1150,7 +1164,7 @@
+ 		content = append(content, *extraParams.additionalNodes...)
+ 	}
+ 
+-	if buttonType := getButtonTypeFromMessage(message); buttonType != "" {
++	if buttonType := getButtonTypeFromMessage(message); buttonType != "" && !hasBizNode(extraParams.additionalNodes) {
+ 		content = append(content, waBinary.Node{
+ 			Tag: "biz",
+ 			Content: []waBinary.Node{{

@@ -18,6 +18,16 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 COPY . .
+
+# The whatsmeow adds its own biz node to list messages; the patch skips it when the request
+# already carries one, otherwise the stanza has two biz nodes and the server answers 479.
+RUN set -e; \
+    d="$(go list -m -f '{{.Dir}}' go.mau.fi/whatsmeow)"; \
+    cp -r "$d" /whatsmeow-patched; \
+    chmod -R u+w /whatsmeow-patched; \
+    (cd /whatsmeow-patched && git apply /app/patches/whatsmeow-biz.patch); \
+    go mod edit -replace go.mau.fi/whatsmeow=/whatsmeow-patched
+
 ENV CGO_ENABLED=1
 RUN go build -o wuzapi
 
