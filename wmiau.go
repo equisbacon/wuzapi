@@ -961,6 +961,7 @@ func (mycli *MyClient) sendAutomaticPresence() {
 }
 
 func (mycli *MyClient) myEventHandler(rawEvt interface{}) {
+	captureEphemeral(mycli.userID, mycli.WAClient, rawEvt)
 	if groupEventsIgnored() && shouldDropGroupEvent(rawEvt) {
 		return
 	}

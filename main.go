@@ -580,6 +580,10 @@ func main() {
 		os.Exit(1)
 	}
 
+	if err = initEphemeral(db); err != nil {
+		log.Fatal().Err(err).Msg("Failed to initialize schema")
+	}
+
 	serverMode := HTTP
 	if *mode == "stdio" {
 		serverMode = Stdio
