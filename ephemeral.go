@@ -224,14 +224,19 @@ func captureEphemeral(userID string, client any, rawEvt any) {
 		if evt.Message == nil {
 			return
 		}
-		if change := evt.Message.GetProtocolMessage(); change.GetType() == waE2E.ProtocolMessage_EPHEMERAL_SETTING {
+		change := evt.Message.GetProtocolMessage()
+		switch change.GetType() {
+		// A change of the timer, or the other side's phone answering that ours was wrong.
+		case waE2E.ProtocolMessage_EPHEMERAL_SETTING, waE2E.ProtocolMessage_EPHEMERAL_SYNC_RESPONSE:
 			settingTS := change.GetEphemeralSettingTimestamp()
-			if settingTS == 0 {
+			if settingTS == 0 && change.GetType() == waE2E.ProtocolMessage_EPHEMERAL_SETTING {
 				settingTS = evt.Info.Timestamp.Unix()
 			}
 			saveEphemeral(userID, lids, evt.Info.Chat, change.GetEphemeralExpiration(), settingTS, evt.Info.Timestamp)
-		} else if info := contentContext(evt.Message, false); info != nil && info.Expiration != nil {
-			saveEphemeral(userID, lids, evt.Info.Chat, info.GetExpiration(), info.GetEphemeralSettingTimestamp(), evt.Info.Timestamp)
+		default:
+			if info := contentContext(evt.Message, false); info != nil && info.Expiration != nil {
+				saveEphemeral(userID, lids, evt.Info.Chat, info.GetExpiration(), info.GetEphemeralSettingTimestamp(), evt.Info.Timestamp)
+			}
 		}
 	case *events.GroupInfo:
 		if evt.Ephemeral != nil {

@@ -288,6 +288,23 @@ func TestEphemeralGroups(t *testing.T) {
 	})
 }
 
+// The other side's phone answers a message sent without the right timer.
+func TestEphemeralSyncResponse(t *testing.T) {
+	withEphemeralDB(t, func(t *testing.T) {
+		answer := func(at int64, expiration uint32, settingTS int64) {
+			captureEphemeral(ephUser, nil, ephMessage(ephPN, at, &waE2E.Message{ProtocolMessage: &waE2E.ProtocolMessage{
+				Type:                      waE2E.ProtocolMessage_EPHEMERAL_SYNC_RESPONSE.Enum(),
+				EphemeralExpiration:       proto.Uint32(expiration),
+				EphemeralSettingTimestamp: proto.Int64(settingTS),
+			}}))
+		}
+		answer(5000, 7776000, 600)
+		ephExpect(t, ephPN, 7776000, 600)
+		answer(6000, 0, 0)
+		ephExpect(t, ephPN, 0, 0)
+	})
+}
+
 func TestEphemeralHistorySync(t *testing.T) {
 	withEphemeralDB(t, func(t *testing.T) {
 		captureEphemeral(ephUser, nil, ephMessage(ephGroup, 9000, ephText(86400, 0)))
