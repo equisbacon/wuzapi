@@ -133,6 +133,10 @@ func (s *server) routes() {
 	s.router.Handle("/chat/send/document", c.Then(s.SendDocument())).Methods("POST")
 	//	s.router.Handle("/chat/send/template", c.Then(s.SendTemplate())).Methods("POST")
 	s.router.Handle("/chat/send/video", c.Then(s.SendVideo())).Methods("POST")
+	// Separate routes: an older server answers 404 instead of sending in the clear.
+	s.router.Handle("/chat/send/viewonce/image", c.Then(viewOnce(s.SendImage()))).Methods("POST")
+	s.router.Handle("/chat/send/viewonce/video", c.Then(viewOnce(s.SendVideo()))).Methods("POST")
+	s.router.Handle("/chat/send/viewonce/audio", c.Then(viewOnce(s.SendAudio()))).Methods("POST")
 	s.router.Handle("/chat/send/sticker", c.Then(s.SendSticker())).Methods("POST")
 	s.router.Handle("/chat/send/location", c.Then(s.SendLocation())).Methods("POST")
 	s.router.Handle("/chat/send/contact", c.Then(s.SendContact())).Methods("POST")
