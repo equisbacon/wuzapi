@@ -180,6 +180,10 @@ func (s *server) routes() {
 	s.router.Handle("/user/lid/{jid}", c.Then(s.GetUserLID())).Methods("GET")
 	s.router.Handle("/user/privacy", c.Then(s.GetPrivacySettings())).Methods("GET")
 	s.router.Handle("/user/privacy", c.Then(s.SetPrivacySetting())).Methods("POST")
+	s.router.Handle("/user/profile", c.Then(s.GetProfile())).Methods("GET")
+	s.router.Handle("/user/name", c.Then(s.SetProfileName())).Methods("POST")
+	s.router.Handle("/user/photo", c.Then(s.SetProfilePhoto(false))).Methods("POST")
+	s.router.Handle("/user/photo/remove", c.Then(s.SetProfilePhoto(true))).Methods("POST")
 
 	s.router.Handle("/chat/presence", c.Then(s.ChatPresence())).Methods("POST")
 	s.router.Handle("/chat/markplayed", c.Then(s.MarkPlayed())).Methods("POST")

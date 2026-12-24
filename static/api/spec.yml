@@ -2485,6 +2485,68 @@ paths:
             application/json:
               schema:
                 example: { "code": 500, "error": "failed to get message history", "success": false }
+  /user/profile:
+    get:
+      tags:
+        - User
+      summary: Own profile
+      description: Name shown to contacts and, for business accounts, the verified name.
+      security:
+        - ApiKeyAuth: []
+      responses:
+        200:
+          description: Response
+  /user/name:
+    post:
+      tags:
+        - User
+      summary: Set own name
+      description: Changes the name shown to contacts (up to 25 characters).
+      security:
+        - ApiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                Name:
+                  type: string
+      responses:
+        200:
+          description: Response
+  /user/photo:
+    post:
+      tags:
+        - User
+      summary: Set own photo
+      description: Changes the profile photo. JPEG as a data URL.
+      security:
+        - ApiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                Image:
+                  type: string
+      responses:
+        200:
+          description: Response
+  /user/photo/remove:
+    post:
+      tags:
+        - User
+      summary: Remove own photo
+      description: Removes the profile photo.
+      security:
+        - ApiKeyAuth: []
+      responses:
+        200:
+          description: Response
   /status/set/text:
     post:
       tags:
