@@ -204,23 +204,33 @@ func extractMentionJIDs(text string) []string {
 }
 
 // mergeMentionJIDs combines explicitly provided MentionedJID entries with
-// @phone mentions auto-detected from the message text, deduplicated.
+// @phone mentions auto-detected from the message text, deduplicated. A number
+// already given by the caller (as a LID, say) is not added again as a phone.
 func mergeMentionJIDs(explicit []string, text string) []string {
 	seen := make(map[string]bool)
 	var out []string
+	users := make(map[string]bool)
 	for _, jid := range explicit {
 		if !seen[jid] {
 			seen[jid] = true
+			users[jidUser(jid)] = true
 			out = append(out, jid)
 		}
 	}
 	for _, jid := range extractMentionJIDs(text) {
-		if !seen[jid] {
+		if !seen[jid] && !users[jidUser(jid)] {
 			seen[jid] = true
 			out = append(out, jid)
 		}
 	}
 	return out
+}
+
+// jidUser is the number of a JID, without server or device.
+func jidUser(jid string) string {
+	user, _, _ := strings.Cut(jid, "@")
+	user, _, _ = strings.Cut(user, ":")
+	return user
 }
 
 // redactTokenInURL returns u as a string with any "token" query parameter

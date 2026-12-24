@@ -102,3 +102,11 @@ func TestResolveAllMentions(t *testing.T) {
 		t.Fatal("ignored lookup failure")
 	}
 }
+
+func TestMergeMentionJIDsSkipsNumberGivenAsLID(t *testing.T) {
+	got := mergeMentionJIDs([]string{"130081791983804@lid"}, "oi @130081791983804 e @5541999990000")
+	want := []string{"130081791983804@lid", "5541999990000@s.whatsapp.net"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v", got)
+	}
+}
