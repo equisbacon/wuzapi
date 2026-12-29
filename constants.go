@@ -29,6 +29,7 @@ var supportedEventTypes = []string{
 	"TemporaryBan",
 	"StreamError",
 	"StreamReplaced",
+	"AccountReachoutTimelock",
 	"PairSuccess",
 	"PairError",
 	"QR",

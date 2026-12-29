@@ -1892,6 +1892,13 @@ func (mycli *MyClient) myEventHandler(rawEvt interface{}) {
 		postmap["type"] = "TemporaryBan"
 		dowebhook = 1
 		log.Info().Msg("Temporary ban")
+	case *events.NotifyAccountReachoutTimelock:
+		postmap["type"] = "AccountReachoutTimelock"
+		dowebhook = 1
+		log.Warn().
+			Str("enforcementType", evt.EnforcementType).
+			Bool("isActive", evt.IsActive).
+			Msg("Account reachout timelock notification received")
 	case *events.StreamError:
 		postmap["type"] = "StreamError"
 		dowebhook = 1
