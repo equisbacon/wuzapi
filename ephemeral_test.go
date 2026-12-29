@@ -319,3 +319,50 @@ func TestEphemeralHistorySync(t *testing.T) {
 		ephExpect(t, ephGroup, 86400, 0)
 	})
 }
+
+// The history sync gives the setting timestamp in milliseconds, messages in seconds.
+func TestEphemeralMilliseconds(t *testing.T) {
+	withEphemeralDB(t, func(t *testing.T) {
+		history := func(ts int64) {
+			captureEphemeral(ephUser, nil, &events.HistorySync{Data: &waHistorySync.HistorySync{
+				Conversations: []*waHistorySync.Conversation{
+					{ID: proto.String(ephPN.String()), EphemeralExpiration: proto.Uint32(7776000), EphemeralSettingTimestamp: proto.Int64(ts)},
+				},
+			}})
+		}
+		history(1795810381000)
+		ephExpect(t, ephPN, 7776000, 1795810381)
+
+		// A later change in the chat is not held back.
+		captureEphemeral(ephUser, nil, ephMessage(ephPN, 1797000000, ephText(86400, 1797000000)))
+		ephExpect(t, ephPN, 86400, 1797000000)
+
+		// Some phones send milliseconds: echoed as received, compared in seconds.
+		captureEphemeral(ephUser, nil, ephMessage(ephPN, 1797700000, ephText(7776000, 1797668771784)))
+		ephExpect(t, ephPN, 7776000, 1797668771784)
+		captureEphemeral(ephUser, nil, ephMessage(ephPN, 1797800000, ephText(604800, 1797000000)))
+		ephExpect(t, ephPN, 7776000, 1797668771784)
+		captureEphemeral(ephUser, nil, ephMessage(ephPN, 1797900000, ephText(604800, 1797900000)))
+		ephExpect(t, ephPN, 604800, 1797900000)
+	})
+}
+
+// Rows written before the conversion are fixed at startup.
+func TestEphemeralRepairsStoredMilliseconds(t *testing.T) {
+	withEphemeralDB(t, func(t *testing.T) {
+		insert := func(chat types.JID, settingTS, seen int64) {
+			if _, err := ephemeralDB.Exec(ephemeralDB.Rebind(
+				`INSERT INTO chat_ephemeral (user_id, chat_jid, expiration, setting_ts, seen_at) VALUES (?, ?, 7776000, ?, ?)`),
+				ephUser, chat.String(), settingTS, seen); err != nil {
+				t.Fatal(err)
+			}
+		}
+		insert(ephPN, 1795810381000, 1795810381000)
+		insert(ephGroup, 1797668771784, 1797700000)
+		if err := initEphemeral(ephemeralDB); err != nil {
+			t.Fatal(err)
+		}
+		ephExpect(t, ephPN, 7776000, 1795810381)
+		ephExpect(t, ephGroup, 7776000, 1797668771784)
+	})
+}

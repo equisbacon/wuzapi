@@ -32,6 +32,20 @@ const ephemeralSchema = `CREATE TABLE IF NOT EXISTS chat_ephemeral (
 	PRIMARY KEY (user_id, chat_jid)
 )`
 
+// No timestamp in seconds reaches this: above it the value is in milliseconds.
+const millisFloor = 100_000_000_000
+
+const storedSeconds = `(CASE WHEN chat_ephemeral.setting_ts > 100000000000
+	THEN chat_ephemeral.setting_ts / 1000 ELSE chat_ephemeral.setting_ts END)`
+
+const incomingSeconds = `(CASE WHEN excluded.setting_ts > 100000000000
+	THEN excluded.setting_ts / 1000 ELSE excluded.setting_ts END)`
+
+// Rows the history sync stored in milliseconds. It is the only source that uses
+// the setting timestamp as the sighting time.
+const ephemeralRepair = `UPDATE chat_ephemeral SET setting_ts = setting_ts / 1000, seen_at = seen_at / 1000
+WHERE seen_at > 100000000000`
+
 // An older setting never replaces a newer one. Group messages carry no setting
 // timestamp, so then the most recent sighting wins.
 const ephemeralUpsert = `INSERT INTO chat_ephemeral (user_id, chat_jid, expiration, setting_ts, seen_at)
@@ -41,8 +55,8 @@ ON CONFLICT (user_id, chat_jid) DO UPDATE SET
 	setting_ts = CASE WHEN excluded.setting_ts = 0 AND excluded.expiration = chat_ephemeral.expiration
 		THEN chat_ephemeral.setting_ts ELSE excluded.setting_ts END,
 	seen_at = excluded.seen_at
-WHERE CASE WHEN excluded.setting_ts > 0 AND chat_ephemeral.setting_ts > 0 AND excluded.setting_ts <> chat_ephemeral.setting_ts
-	THEN excluded.setting_ts > chat_ephemeral.setting_ts
+WHERE CASE WHEN excluded.setting_ts > 0 AND chat_ephemeral.setting_ts > 0 AND ` + incomingSeconds + ` <> ` + storedSeconds + `
+	THEN ` + incomingSeconds + ` > ` + storedSeconds + `
 	ELSE excluded.seen_at >= chat_ephemeral.seen_at END`
 
 const groupInfoTimeout = 10 * time.Second
@@ -62,6 +76,9 @@ type groupInfoSource interface {
 func initEphemeral(db *sqlx.DB) error {
 	if _, err := db.Exec(ephemeralSchema); err != nil {
 		return fmt.Errorf("failed to create chat_ephemeral: %w", err)
+	}
+	if _, err := db.Exec(ephemeralRepair); err != nil {
+		return fmt.Errorf("failed to fix chat_ephemeral timestamps: %w", err)
 	}
 	ephemeralDB = db
 	return nil
@@ -253,7 +270,11 @@ func captureEphemeral(userID string, client any, rawEvt any) {
 			if err != nil {
 				continue
 			}
+			// The history sync gives milliseconds, unlike the messages.
 			settingTS := conv.GetEphemeralSettingTimestamp()
+			if settingTS > millisFloor {
+				settingTS /= 1000
+			}
 			seen := settingTS
 			if seen == 0 {
 				seen = int64(conv.GetConversationTimestamp())
